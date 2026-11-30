@@ -1,0 +1,48 @@
+name: Build iOS IPA (C++ Core + UIKit)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile C++17 core and Objective-C++ iOS app binary
+        run: |
+          set -e
+          SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
+          APP_DIR="build/Payload/GeminiClient.app"
+          mkdir -p "$APP_DIR"
+
+          clang++ -std=c++17 -O2 -fobjc-arc \
+            -isysroot "$SDK_PATH" \
+            -miphoneos-version-min=10.0 \
+            -arch arm64 \
+            -Isrc \
+            src/GeminiClientCore.cpp \
+            src/GeminiApp.mm \
+            -framework UIKit \
+            -framework Foundation \
+            -framework CoreGraphics \
+            -framework QuartzCore \
+            -o "$APP_DIR/GeminiClient"
+
+          cp app/Resources/Info.plist "$APP_DIR/Info.plist"
+          printf "APPL????" > "$APP_DIR/PkgInfo"
+
+      - name: Package unsigned IPA
+        run: |
+          set -e
+          cd build
+          zip -qry ../GeminiClient.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GeminiClient-iOS-IPA
+          path: GeminiClient.ipa
